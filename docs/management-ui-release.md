@@ -20,18 +20,10 @@ React/Vite/Bun build.
 ## Routes
 
 - `/management/*`: embedded server-rendered management UI.
-- `/management.html`: deprecated compatibility route for the legacy CPAMC
-  single-file UI.
+- `/management.html`: removed legacy CPAMC single-file UI route.
 
-## Compatibility Window
+## Legacy Compatibility
 
-`/management.html` remains available when a local `management.html` asset exists
-and `remote-management.disable-control-panel` is false. Responses include:
-
-```text
-X-Veluga-Management-UI: deprecated-management-html
-```
-
-Keep `internal/managementasset` during this compatibility window. It should only
-be removed after `/management/*` fully covers the required management workflows
-and the compatibility window is intentionally closed.
+`/management.html`, the CPAMC React/Vite/Bun source tree, and
+`internal/managementasset` have been removed. Release builds should use the
+embedded `/management/*` UI only.

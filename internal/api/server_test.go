@@ -382,27 +382,16 @@ func TestEmbeddedManagementUIRoutes(t *testing.T) {
 	}
 }
 
-func TestManagementHTMLCompatibilityHeader(t *testing.T) {
+func TestManagementHTMLRouteRemoved(t *testing.T) {
 	t.Setenv("MANAGEMENT_PASSWORD", "test-management-key")
-	staticDir := t.TempDir()
-	t.Setenv("MANAGEMENT_STATIC_PATH", staticDir)
-	if err := os.WriteFile(filepath.Join(staticDir, "management.html"), []byte("<html>legacy</html>"), 0o644); err != nil {
-		t.Fatalf("write management.html: %v", err)
-	}
 
 	server := newTestServer(t)
 	req := httptest.NewRequest(http.MethodGet, "/management.html", nil)
 	rr := httptest.NewRecorder()
 	server.engine.ServeHTTP(rr, req)
 
-	if rr.Code != http.StatusOK {
-		t.Fatalf("status = %d, want %d body=%s", rr.Code, http.StatusOK, rr.Body.String())
-	}
-	if got := rr.Header().Get("X-Veluga-Management-UI"); got != "deprecated-management-html" {
-		t.Fatalf("X-Veluga-Management-UI = %q, want deprecated-management-html", got)
-	}
-	if !strings.Contains(rr.Body.String(), "legacy") {
-		t.Fatalf("body = %s, want legacy management html", rr.Body.String())
+	if rr.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, want %d body=%s", rr.Code, http.StatusNotFound, rr.Body.String())
 	}
 }
 

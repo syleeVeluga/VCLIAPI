@@ -4,8 +4,12 @@ This directory is the source of truth for project planning and reference docs.
 
 ## Active Plans
 
-- [HTMX unification plan](plans/htmx-unification/00-overview.md): execution plan
-  for completing `UNIFICATION_PLAN_HTMX.md` as PR-sized local Git slices.
+No active implementation plans are currently tracked here.
+
+## Archive
+
+- [HTMX unification plan](archive/htmx-unification/00-overview.md): completed
+  execution record for `UNIFICATION_PLAN_HTMX.md`.
 
 ## Reference Documents
 

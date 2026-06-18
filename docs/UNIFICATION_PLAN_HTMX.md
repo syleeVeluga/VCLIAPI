@@ -2,7 +2,7 @@
 
 > 실행 상태: 이 문서는 아키텍처/의사결정 원본으로 유지한다.
 > 실제 구현 순서, 로컬 PR 분할, 리뷰/머지 절차는
-> `docs/plans/htmx-unification/00-overview.md`를 따른다.
+> 완료된 실행 기록인 `docs/archive/htmx-unification/00-overview.md`에 보관한다.
 
 > 본 문서는 `UNIFICATION_PLAN.md`(두 프로젝트 보존 통합)의 대안 시나리오이다.
 > webui를 Go로 재작성하여 단일 코드베이스로 통합하는 방향이며,

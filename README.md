@@ -37,10 +37,9 @@ see [MANAGEMENT_API.md](https://help.router-for.me/management/api)
 ## Management UI
 
 - Embedded Go-rendered UI: `/management/*`
-- Legacy CPAMC compatibility route: `/management.html`
 
-The embedded UI is the target release path. The `/management.html` single-file
-UI remains available during the compatibility window when a local asset exists.
+The embedded UI is the target release path. The legacy CPAMC `/management.html`
+single-file UI compatibility route has been removed.
 See [docs/management-ui-release.md](docs/management-ui-release.md).
 
 ## Usage Statistics
