@@ -30,6 +30,7 @@ type Handler struct {
 	cookieSecure bool
 	sessions     *sessionStore
 	settings     *settingsStore
+	authFiles    *authFileStore
 }
 
 // NewHandler creates a management UI handler.
@@ -44,6 +45,7 @@ func NewHandler(options Options) *Handler {
 		cookieSecure: options.CookieSecure,
 		sessions:     newSessionStore(options.SessionTTL),
 		settings:     newSettingsStore(),
+		authFiles:    newAuthFileStore(),
 	}
 }
 
@@ -66,6 +68,14 @@ func RegisterRoutes(mux *http.ServeMux, handler *Handler) {
 	mux.HandleFunc("GET /management/dashboard/stats", handler.requireAuth(handler.DashboardStats))
 	mux.HandleFunc("GET /management/config", handler.requireAuth(handler.ConfigPage))
 	mux.HandleFunc("POST /management/config", handler.requireAuth(handler.ConfigSubmit))
+	mux.HandleFunc("GET /management/auth-files", handler.requireAuth(handler.AuthFilesPage))
+	mux.HandleFunc("POST /management/auth-files", handler.requireAuth(handler.AuthFilesCreate))
+	mux.HandleFunc("POST /management/auth-files/update", handler.requireAuth(handler.AuthFilesUpdate))
+	mux.HandleFunc("POST /management/auth-files/delete", handler.requireAuth(handler.AuthFilesDelete))
+	mux.HandleFunc("GET /management/auth-files/oauth-excluded", handler.requireAuth(handler.AuthFilesOAuthExcludedPage))
+	mux.HandleFunc("GET /management/auth-files/oauth-model-alias", handler.requireAuth(handler.AuthFilesOAuthModelAliasPage))
+	mux.HandleFunc("GET /management/oauth", handler.requireAuth(handler.OAuthPage))
+	mux.HandleFunc("GET /management/oauth/start", handler.requireAuth(handler.OAuthStartPage))
 	mux.HandleFunc("GET /management/quota", handler.requireAuth(handler.QuotaPage))
 	mux.HandleFunc("GET /management/system", handler.requireAuth(handler.SystemPage))
 	mux.HandleFunc("GET /management/placeholder", handler.requireAuth(handler.PlaceholderPage))
@@ -191,7 +201,8 @@ func (h *Handler) layoutData(title, lang, activePath string) pages.LayoutData {
 		NavItems: []pages.NavItem{
 			{Path: "/management/dashboard", Label: T(lang, "nav.dashboard"), Active: activePath == "/management/dashboard"},
 			{Path: "/management/config", Label: T(lang, "nav.config"), Active: activePath == "/management/config"},
-			{Path: "/management/auth-files", Label: T(lang, "nav.auth_files"), Active: activePath == "/management/auth-files"},
+			{Path: "/management/auth-files", Label: T(lang, "nav.auth_files"), Active: strings.HasPrefix(activePath, "/management/auth-files")},
+			{Path: "/management/oauth", Label: T(lang, "nav.oauth"), Active: activePath == "/management/oauth"},
 			{Path: "/management/quota", Label: T(lang, "nav.quota"), Active: activePath == "/management/quota"},
 			{Path: "/management/logs", Label: T(lang, "nav.logs"), Active: activePath == "/management/logs"},
 			{Path: "/management/system", Label: T(lang, "nav.system"), Active: activePath == "/management/system"},

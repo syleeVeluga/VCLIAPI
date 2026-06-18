@@ -204,6 +204,85 @@ th {
   background: #f3f6fa;
 }
 
+.danger-button {
+  min-height: 34px;
+  border: 1px solid #fecaca;
+  border-radius: 6px;
+  background: #fff7f7;
+  color: #991b1b;
+  cursor: pointer;
+  font: inherit;
+  padding: 0 10px;
+}
+
+.danger-button:hover {
+  background: #fee2e2;
+}
+
+.empty-state {
+  border: 1px solid #d8dee6;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #526070;
+  padding: 16px;
+}
+
+.inline-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.inline-form input {
+  min-height: 34px;
+  min-width: 220px;
+  border: 1px solid #c7d0dd;
+  border-radius: 6px;
+  font: inherit;
+  padding: 0 10px;
+}
+
+.provider-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 28px;
+}
+
+.provider-card {
+  display: grid;
+  gap: 14px;
+  border: 1px solid #d8dee6;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 18px;
+}
+
+.provider-card h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.provider-card .secondary-button,
+.step-list .secondary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.step-list {
+  display: grid;
+  gap: 16px;
+  margin-top: 28px;
+}
+
+.step-list code {
+  background: #eef2f6;
+  border-radius: 4px;
+  padding: 2px 5px;
+}
+
 .stat-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -260,5 +339,18 @@ th {
 
   .stat-grid {
     grid-template-columns: 1fr;
+  }
+
+  .provider-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .inline-form {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .inline-form input {
+    min-width: 0;
   }
 }

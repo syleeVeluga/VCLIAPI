@@ -348,6 +348,201 @@ func TestSimplePagesRender(t *testing.T) {
 	}
 }
 
+func TestAuthFilesRequiresSession(t *testing.T) {
+	mux := http.NewServeMux()
+	RegisterRoutes(mux, NewHandler(Options{Password: "secret"}))
+
+	req := httptest.NewRequest(http.MethodGet, "/management/auth-files", nil)
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusFound {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusFound)
+	}
+	if got := rec.Header().Get("Location"); got != "/management/login" {
+		t.Fatalf("Location = %q, want /management/login", got)
+	}
+}
+
+func TestAuthFilesSingleFileCRUD(t *testing.T) {
+	handler := NewHandler(Options{Password: "secret"})
+	mux := http.NewServeMux()
+	RegisterRoutes(mux, handler)
+
+	token, expires, err := handler.sessions.create(time.Now())
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+
+	create := url.Values{
+		"name":     {"codex-user.json"},
+		"provider": {"codex"},
+		"note":     {`<private note>`},
+	}
+	req := httptest.NewRequest(http.MethodPost, "/management/auth-files", strings.NewReader(create.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: token, Path: "/management", Expires: expires})
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("create status = %d, want %d", rec.Code, http.StatusSeeOther)
+	}
+
+	req = httptest.NewRequest(http.MethodGet, "/management/auth-files", nil)
+	req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: token, Path: "/management", Expires: expires})
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("list status = %d, want %d", rec.Code, http.StatusOK)
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, "codex-user.json") || !strings.Contains(body, "codex") {
+		t.Fatalf("auth file body missing row: %s", body)
+	}
+	if strings.Contains(body, `<private note>`) || !strings.Contains(body, `&lt;private note&gt;`) {
+		t.Fatalf("auth file note was not escaped: %s", body)
+	}
+	for _, forbidden := range []string{"multiple", "batch", "drag"} {
+		if strings.Contains(strings.ToLower(body), forbidden) {
+			t.Fatalf("auth files page contains excluded interaction %q: %s", forbidden, body)
+		}
+	}
+
+	update := url.Values{
+		"name":            {"codex-user.json"},
+		"provider":        {"codex"},
+		"status":          {"ready"},
+		"note":            {"updated"},
+		"excluded_models": {"gpt-4o-mini"},
+		"model_alias":     {"codex-latest"},
+	}
+	req = httptest.NewRequest(http.MethodPost, "/management/auth-files/update", strings.NewReader(update.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: token, Path: "/management", Expires: expires})
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("update status = %d, want %d", rec.Code, http.StatusSeeOther)
+	}
+
+	req = httptest.NewRequest(http.MethodGet, "/management/auth-files/oauth-excluded", nil)
+	req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: token, Path: "/management", Expires: expires})
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("oauth excluded status = %d, want %d", rec.Code, http.StatusOK)
+	}
+	if !strings.Contains(rec.Body.String(), `value="gpt-4o-mini"`) {
+		t.Fatalf("oauth excluded body missing stored model: %s", rec.Body.String())
+	}
+
+	req = httptest.NewRequest(http.MethodGet, "/management/auth-files/oauth-model-alias", nil)
+	req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: token, Path: "/management", Expires: expires})
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("oauth alias status = %d, want %d", rec.Code, http.StatusOK)
+	}
+	if !strings.Contains(rec.Body.String(), `value="codex-latest"`) {
+		t.Fatalf("oauth alias body missing stored alias: %s", rec.Body.String())
+	}
+
+	deleteForm := url.Values{"name": {"codex-user.json"}}
+	req = httptest.NewRequest(http.MethodPost, "/management/auth-files/delete", strings.NewReader(deleteForm.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: token, Path: "/management", Expires: expires})
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("delete status = %d, want %d", rec.Code, http.StatusSeeOther)
+	}
+	if entries := handler.authFiles.list(); len(entries) != 0 {
+		t.Fatalf("auth files after delete = %#v, want empty", entries)
+	}
+}
+
+func TestAuthFilesRejectUnsafeName(t *testing.T) {
+	handler := NewHandler(Options{Password: "secret"})
+	mux := http.NewServeMux()
+	RegisterRoutes(mux, handler)
+
+	token, expires, err := handler.sessions.create(time.Now())
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	form := url.Values{"name": {"../secret.json"}}
+	req := httptest.NewRequest(http.MethodPost, "/management/auth-files", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: token, Path: "/management", Expires: expires})
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
+	}
+	if !strings.Contains(rec.Body.String(), "must not contain path segments") {
+		t.Fatalf("body missing validation message: %s", rec.Body.String())
+	}
+}
+
+func TestOAuthPageStepRoutes(t *testing.T) {
+	handler := NewHandler(Options{Password: "secret"})
+	mux := http.NewServeMux()
+	RegisterRoutes(mux, handler)
+
+	token, expires, err := handler.sessions.create(time.Now())
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	req := httptest.NewRequest(http.MethodGet, "/management/oauth", nil)
+	req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: token, Path: "/management", Expires: expires})
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("oauth status = %d, want %d", rec.Code, http.StatusOK)
+	}
+	if !strings.Contains(rec.Body.String(), "/management/oauth/start?provider=codex") {
+		t.Fatalf("oauth body missing provider step link: %s", rec.Body.String())
+	}
+
+	req = httptest.NewRequest(http.MethodGet, "/management/oauth/start?provider=codex", nil)
+	req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: token, Path: "/management", Expires: expires})
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("oauth step status = %d, want %d", rec.Code, http.StatusOK)
+	}
+	body := rec.Body.String()
+	for _, want := range []string{
+		"/v0/management/codex-auth-url?is_webui=true",
+		"/v0/management/get-auth-status",
+		"/v0/management/oauth-callback",
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("oauth step body missing %q: %s", want, body)
+		}
+	}
+}
+
+func TestOAuthStartRejectsUnsupportedProvider(t *testing.T) {
+	handler := NewHandler(Options{Password: "secret"})
+	mux := http.NewServeMux()
+	RegisterRoutes(mux, handler)
+
+	token, expires, err := handler.sessions.create(time.Now())
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	req := httptest.NewRequest(http.MethodGet, "/management/oauth/start?provider=unknown", nil)
+	req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: token, Path: "/management", Expires: expires})
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
+	}
+}
+
 func TestTranslationsContainRequiredKeys(t *testing.T) {
 	required := []string{
 		"app.title",
@@ -371,6 +566,7 @@ func TestTranslationsContainRequiredKeys(t *testing.T) {
 		"dashboard.stat.assets_hint",
 		"nav.config",
 		"nav.auth_files",
+		"nav.oauth",
 		"nav.quota",
 		"nav.logs",
 		"nav.system",
@@ -393,6 +589,28 @@ func TestTranslationsContainRequiredKeys(t *testing.T) {
 		"system.templates",
 		"placeholder.title",
 		"placeholder.description",
+		"auth_files.title",
+		"auth_files.description",
+		"auth_files.name",
+		"auth_files.provider",
+		"auth_files.status",
+		"auth_files.note",
+		"auth_files.add",
+		"auth_files.update",
+		"auth_files.delete",
+		"auth_files.empty",
+		"auth_files.oauth_excluded.title",
+		"auth_files.oauth_excluded.description",
+		"auth_files.oauth_excluded.models",
+		"auth_files.oauth_alias.title",
+		"auth_files.oauth_alias.description",
+		"auth_files.oauth_alias.alias",
+		"oauth.title",
+		"oauth.description",
+		"oauth.start",
+		"oauth.step.title",
+		"oauth.step.description",
+		"oauth.back",
 	}
 	for _, lang := range []string{"en", "zh"} {
 		for _, key := range required {

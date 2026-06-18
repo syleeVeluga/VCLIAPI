@@ -1,0 +1,82 @@
+package pages
+
+type AuthFilesPageData struct {
+	Layout      LayoutData
+	Heading     string
+	Description string
+	Error       string
+	NameLabel   string
+	Provider    string
+	Status      string
+	Note        string
+	AddLabel    string
+	UpdateLabel string
+	DeleteLabel string
+	EmptyText   string
+	Entries     []AuthFileEntry
+}
+
+type AuthFileEntry struct {
+	Name           string
+	Provider       string
+	Status         string
+	Note           string
+	ExcludedModels string
+	ModelAlias      string
+}
+
+templ AuthFilesPage(data AuthFilesPageData) {
+	@Layout(data.Layout) {
+		<section class="page-header">
+			<h1>{ data.Heading }</h1>
+			<p>{ data.Description }</p>
+		</section>
+		<section class="form-section">
+			if data.Error != "" {
+				<p class="form-error" role="alert">{ data.Error }</p>
+			}
+			<form method="post" action="/management/auth-files" class="settings-form">
+				<label for="auth-file-name">{ data.NameLabel }</label>
+				<input id="auth-file-name" name="name" placeholder="provider-account.json" required/>
+				<label for="auth-file-provider">{ data.Provider }</label>
+				<input id="auth-file-provider" name="provider" placeholder="codex"/>
+				<label for="auth-file-note">{ data.Note }</label>
+				<input id="auth-file-note" name="note"/>
+				<button type="submit">{ data.AddLabel }</button>
+			</form>
+		</section>
+		<section class="table-section">
+			if len(data.Entries) == 0 {
+				<p class="empty-state">{ data.EmptyText }</p>
+			} else {
+				<table>
+					<thead>
+						<tr>
+							<th>{ data.NameLabel }</th>
+							<th>{ data.Provider }</th>
+							<th>{ data.Status }</th>
+							<th>{ data.Note }</th>
+							<th><span class="sr-only">{ data.UpdateLabel }</span></th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, entry := range data.Entries {
+							<tr>
+								<td>{ entry.Name }</td>
+								<td>{ entry.Provider }</td>
+								<td>{ entry.Status }</td>
+								<td>{ entry.Note }</td>
+								<td>
+									<form method="post" action="/management/auth-files/delete">
+										<input type="hidden" name="name" value={ entry.Name }/>
+										<button class="danger-button" type="submit">{ data.DeleteLabel }</button>
+									</form>
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			}
+		</section>
+	}
+}
