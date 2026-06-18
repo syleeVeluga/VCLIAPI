@@ -1,5 +1,11 @@
 # VELUGA CLI Proxy API Management Center
 
+> Deprecation notice: the primary management UI is moving into
+> VelugaCLIProxyAPI as the embedded `/management/*` Go-rendered UI. This CPAMC
+> single-file app and `/management.html` are retained as compatibility surfaces
+> during the migration window, but new release work should target the embedded
+> UI path.
+
 A single-file Web UI (React + TypeScript) for operating and troubleshooting the **VELUGA CLI Proxy API** via its **Management API** (config, credentials, and logs).
 
 **Example URL**: https://remote.router-for.me/  
@@ -147,4 +153,3 @@ Issues and PRs are welcome. Please include:
 - Reproduction steps (server version + UI version)
 - Screenshots for UI changes
 - Verification notes (`bun run lint`, `bun run type-check`, `bun run build`)
-

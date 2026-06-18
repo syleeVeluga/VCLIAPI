@@ -13,6 +13,7 @@ This directory is the source of truth for project planning and reference docs.
 - [SDK advanced](sdk-advanced.md)
 - [SDK access](sdk-access.md)
 - [SDK watcher](sdk-watcher.md)
+- [Management UI release path](management-ui-release.md)
 
 ## Planning Rules
 
