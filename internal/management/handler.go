@@ -87,6 +87,13 @@ func RegisterRoutes(mux *http.ServeMux, handler *Handler) {
 	mux.HandleFunc("GET /management/placeholder", handler.requireAuth(handler.PlaceholderPage))
 }
 
+// ServeHTTP serves the management UI through the package route registry.
+func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	mux := http.NewServeMux()
+	RegisterRoutes(mux, h)
+	mux.ServeHTTP(w, r)
+}
+
 // StaticHandler serves embedded management UI static assets.
 func (h *Handler) StaticHandler() http.Handler {
 	sub, err := fs.Sub(staticFS, "static")

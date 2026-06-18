@@ -29,6 +29,7 @@ import (
 	"github.com/router-for-me/VelugaCLIProxyAPI/v7/internal/config"
 	"github.com/router-for-me/VelugaCLIProxyAPI/v7/internal/home"
 	"github.com/router-for-me/VelugaCLIProxyAPI/v7/internal/logging"
+	managementUI "github.com/router-for-me/VelugaCLIProxyAPI/v7/internal/management"
 	"github.com/router-for-me/VelugaCLIProxyAPI/v7/internal/managementasset"
 	"github.com/router-for-me/VelugaCLIProxyAPI/v7/internal/pluginhost"
 	"github.com/router-for-me/VelugaCLIProxyAPI/v7/internal/redisqueue"
@@ -218,6 +219,8 @@ type Server struct {
 
 	// management handler
 	mgmt *managementHandlers.Handler
+	// managementUI serves the embedded server-rendered management UI.
+	managementUI *managementUI.Handler
 
 	// pluginHost owns dynamic plugin Management API route dispatch.
 	pluginHost *pluginhost.Host
@@ -331,6 +334,11 @@ func NewServer(cfg *config.Config, authManager *auth.Manager, accessManager *sdk
 	applySignatureCacheConfig(nil, cfg)
 	// Initialize management handler
 	s.mgmt = managementHandlers.NewHandler(cfg, configFilePath, authManager)
+	s.managementUI = managementUI.NewHandler(managementUI.Options{
+		Title:        "Veluga Proxy",
+		Password:     managementUIPassword(cfg, optionState.localPassword, envAdminPassword),
+		CookieSecure: cfg != nil && cfg.TLS.Enable,
+	})
 	s.mgmt.SetPluginHost(optionState.pluginHost)
 	s.mgmt.SetConfigReloadHook(optionState.configReloadHook)
 	if optionState.localPassword != "" {
@@ -390,7 +398,7 @@ func (s *Server) homeHeartbeatMiddleware() gin.HandlerFunc {
 		}
 		if c != nil && c.Request != nil {
 			path := c.Request.URL.Path
-			if strings.HasPrefix(path, "/v0/management/") || path == "/v0/management" || strings.HasPrefix(path, "/v0/resource/plugins/") || path == "/management.html" {
+			if strings.HasPrefix(path, "/v0/management/") || path == "/v0/management" || strings.HasPrefix(path, "/v0/resource/plugins/") || strings.HasPrefix(path, "/management/") || path == "/management" || strings.HasPrefix(path, "/static/") || path == "/management.html" {
 				c.Next()
 				return
 			}
@@ -419,6 +427,9 @@ func (s *Server) setupRoutes() {
 	s.engine.HEAD("/healthz", healthzHandler)
 
 	s.engine.GET("/management.html", s.serveManagementControlPanel)
+	s.engine.Any("/management", s.serveEmbeddedManagementUI)
+	s.engine.Any("/management/*path", s.serveEmbeddedManagementUI)
+	s.engine.GET("/static/*path", s.serveEmbeddedManagementUI)
 	openaiHandlers := openai.NewOpenAIAPIHandler(s.handlers)
 	geminiHandlers := gemini.NewGeminiAPIHandler(s.handlers)
 	geminiCLIHandlers := gemini.NewGeminiCLIAPIHandler(s.handlers)
@@ -774,6 +785,39 @@ func (s *Server) managementAvailable(c *gin.Context) bool {
 	return true
 }
 
+func (s *Server) serveEmbeddedManagementUI(c *gin.Context) {
+	if !s.managementAvailable(c) {
+		return
+	}
+	if s.managementUI == nil {
+		c.AbortWithStatus(http.StatusNotFound)
+		return
+	}
+	gin.WrapH(s.managementUI)(c)
+}
+
+func managementUIPassword(cfg *config.Config, localPassword, envPassword string) string {
+	if strings.TrimSpace(localPassword) != "" {
+		return strings.TrimSpace(localPassword)
+	}
+	if strings.TrimSpace(envPassword) != "" {
+		return strings.TrimSpace(envPassword)
+	}
+	if cfg == nil {
+		return ""
+	}
+	secret := strings.TrimSpace(cfg.RemoteManagement.SecretKey)
+	if looksLikeBcryptHash(secret) {
+		return ""
+	}
+	return secret
+}
+
+func looksLikeBcryptHash(secret string) bool {
+	secret = strings.TrimSpace(secret)
+	return strings.HasPrefix(secret, "$2a$") || strings.HasPrefix(secret, "$2b$") || strings.HasPrefix(secret, "$2y$")
+}
+
 func (s *Server) refreshPluginManagementRoutes() {
 	if s == nil || s.pluginHost == nil || s.engine == nil {
 		return
@@ -882,6 +926,7 @@ func (s *Server) serveManagementControlPanel(c *gin.Context) {
 		}
 	}
 
+	c.Header("X-Veluga-Management-UI", "deprecated-management-html")
 	c.File(filePath)
 }
 
