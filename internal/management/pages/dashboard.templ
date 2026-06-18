@@ -1,0 +1,19 @@
+package pages
+
+type DashboardPageData struct {
+	Title        string
+	Lang         string
+	Heading      string
+	Placeholder  string
+	NavDashboard string
+	NavLogout    string
+}
+
+templ DashboardPage(data DashboardPageData) {
+	@Layout(LayoutData{Title: data.Title, Lang: data.Lang, Authenticated: true, ActivePath: "/management/dashboard", NavDashboard: data.NavDashboard, NavLogout: data.NavLogout}) {
+		<section class="page-header">
+			<h1>{ data.Heading }</h1>
+			<p>{ data.Placeholder }</p>
+		</section>
+	}
+}

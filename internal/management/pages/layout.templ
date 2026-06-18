@@ -1,0 +1,40 @@
+package pages
+
+type LayoutData struct {
+	Title         string
+	Lang          string
+	Authenticated bool
+	ActivePath    string
+	NavDashboard  string
+	NavLogout     string
+}
+
+templ Layout(data LayoutData) {
+	<!doctype html>
+	<html lang={ data.Lang }>
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			<title>{ data.Title }</title>
+			<link rel="stylesheet" href="/static/app.css"/>
+		</head>
+		<body>
+			<div class="app-shell">
+				if data.Authenticated {
+					<aside class="sidebar">
+						<a class="brand" href="/management/dashboard">Veluga Proxy</a>
+						<nav class="nav-list" aria-label="Management">
+							<a class="nav-link active" href="/management/dashboard">{ data.NavDashboard }</a>
+						</nav>
+						<form method="post" action="/management/logout">
+							<button class="link-button" type="submit">{ data.NavLogout }</button>
+						</form>
+					</aside>
+				}
+				<main class="content">
+					{ children... }
+				</main>
+			</div>
+		</body>
+	</html>
+}

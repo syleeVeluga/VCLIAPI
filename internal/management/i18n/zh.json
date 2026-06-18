@@ -1,0 +1,11 @@
+{
+  "app.title": "Veluga Proxy",
+  "nav.dashboard": "仪表盘",
+  "nav.logout": "退出登录",
+  "login.title": "管理登录",
+  "login.password": "管理密钥",
+  "login.submit": "登录",
+  "login.invalid": "管理密钥无效。",
+  "dashboard.title": "仪表盘",
+  "dashboard.placeholder": "管理界面基础已启用。"
+}

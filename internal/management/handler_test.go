@@ -3,8 +3,10 @@ package management
 import (
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestRegisterRoutesHealth(t *testing.T) {
@@ -34,16 +36,16 @@ func TestRegisterRoutesRootRedirect(t *testing.T) {
 	if rec.Code != http.StatusFound {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusFound)
 	}
-	if got := rec.Header().Get("Location"); got != "/management/hello" {
-		t.Fatalf("Location = %q, want /management/hello", got)
+	if got := rec.Header().Get("Location"); got != "/management/login" {
+		t.Fatalf("Location = %q, want /management/login", got)
 	}
 }
 
-func TestRegisterRoutesHelloEscapesTitle(t *testing.T) {
+func TestLoginPageEscapesTitle(t *testing.T) {
 	mux := http.NewServeMux()
 	RegisterRoutes(mux, NewHandler(Options{Title: `<Console>`}))
 
-	req := httptest.NewRequest(http.MethodGet, "/management/hello", nil)
+	req := httptest.NewRequest(http.MethodGet, "/management/login", nil)
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
 
@@ -56,6 +58,107 @@ func TestRegisterRoutesHelloEscapesTitle(t *testing.T) {
 	}
 	if !strings.Contains(body, `&lt;Console&gt;`) {
 		t.Fatalf("body does not contain escaped title: %s", body)
+	}
+}
+
+func TestDashboardRequiresSession(t *testing.T) {
+	mux := http.NewServeMux()
+	RegisterRoutes(mux, NewHandler(Options{Password: "secret"}))
+
+	req := httptest.NewRequest(http.MethodGet, "/management/dashboard", nil)
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusFound {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusFound)
+	}
+	if got := rec.Header().Get("Location"); got != "/management/login" {
+		t.Fatalf("Location = %q, want /management/login", got)
+	}
+}
+
+func TestLoginSubmitSetsSecureSessionCookie(t *testing.T) {
+	mux := http.NewServeMux()
+	RegisterRoutes(mux, NewHandler(Options{
+		Password:     "secret",
+		CookieSecure: true,
+		SessionTTL:   time.Hour,
+	}))
+
+	form := url.Values{"password": {"secret"}}
+	req := httptest.NewRequest(http.MethodPost, "/management/login", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusFound {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusFound)
+	}
+	if got := rec.Header().Get("Location"); got != "/management/dashboard" {
+		t.Fatalf("Location = %q, want /management/dashboard", got)
+	}
+	cookies := rec.Result().Cookies()
+	if len(cookies) != 1 {
+		t.Fatalf("cookies len = %d, want 1", len(cookies))
+	}
+	cookie := cookies[0]
+	if cookie.Name != sessionCookieName {
+		t.Fatalf("cookie name = %q, want %q", cookie.Name, sessionCookieName)
+	}
+	if !cookie.HttpOnly {
+		t.Fatal("session cookie HttpOnly = false")
+	}
+	if !cookie.Secure {
+		t.Fatal("session cookie Secure = false")
+	}
+	if cookie.SameSite != http.SameSiteLaxMode {
+		t.Fatalf("SameSite = %v, want Lax", cookie.SameSite)
+	}
+	if cookie.Path != "/management" {
+		t.Fatalf("Path = %q, want /management", cookie.Path)
+	}
+}
+
+func TestAuthenticatedDashboard(t *testing.T) {
+	handler := NewHandler(Options{Password: "secret"})
+	mux := http.NewServeMux()
+	RegisterRoutes(mux, handler)
+
+	token, expires, err := handler.sessions.create(time.Now())
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	req := httptest.NewRequest(http.MethodGet, "/management/dashboard", nil)
+	req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: token, Path: "/management", Expires: expires})
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+	}
+	if !strings.Contains(rec.Body.String(), "Management UI foundation is active.") {
+		t.Fatalf("dashboard body missing placeholder: %s", rec.Body.String())
+	}
+}
+
+func TestTranslationsContainRequiredKeys(t *testing.T) {
+	required := []string{
+		"app.title",
+		"nav.dashboard",
+		"nav.logout",
+		"login.title",
+		"login.password",
+		"login.submit",
+		"login.invalid",
+		"dashboard.title",
+		"dashboard.placeholder",
+	}
+	for _, lang := range []string{"en", "zh"} {
+		for _, key := range required {
+			if got := defaultTranslations.lookup(lang, key); got == "" {
+				t.Fatalf("%s translation %q is missing", lang, key)
+			}
+		}
 	}
 }
 
@@ -73,7 +176,7 @@ func TestStaticHandlerServesEmbeddedCSS(t *testing.T) {
 	if contentType := rec.Header().Get("Content-Type"); !strings.Contains(contentType, "text/css") {
 		t.Fatalf("Content-Type = %q, want text/css", contentType)
 	}
-	if !strings.Contains(rec.Body.String(), ".shell") {
-		t.Fatalf("static css did not contain shell class: %s", rec.Body.String())
+	if !strings.Contains(rec.Body.String(), ".app-shell") {
+		t.Fatalf("static css did not contain app shell class: %s", rec.Body.String())
 	}
 }

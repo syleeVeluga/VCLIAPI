@@ -1,0 +1,11 @@
+{
+  "app.title": "Veluga Proxy",
+  "nav.dashboard": "Dashboard",
+  "nav.logout": "Sign out",
+  "login.title": "Management sign in",
+  "login.password": "Management key",
+  "login.submit": "Sign in",
+  "login.invalid": "Invalid management key.",
+  "dashboard.title": "Dashboard",
+  "dashboard.placeholder": "Management UI foundation is active."
+}
