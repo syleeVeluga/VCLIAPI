@@ -13,6 +13,7 @@ No active implementation plans are currently tracked here.
 
 ## Reference Documents
 
+- [Claude Code OAuth accounts and Responses API](claude-code-oauth-responses.md)
 - [SDK usage](sdk-usage.md)
 - [SDK advanced](sdk-advanced.md)
 - [SDK access](sdk-access.md)
