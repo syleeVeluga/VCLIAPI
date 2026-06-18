@@ -139,6 +139,84 @@ func TestAuthenticatedDashboard(t *testing.T) {
 	if !strings.Contains(rec.Body.String(), "Management UI foundation is active.") {
 		t.Fatalf("dashboard body missing placeholder: %s", rec.Body.String())
 	}
+	if !strings.Contains(rec.Body.String(), `hx-get="/management/dashboard/stats"`) {
+		t.Fatalf("dashboard body missing htmx stats refresh: %s", rec.Body.String())
+	}
+	if !strings.Contains(rec.Body.String(), "Active sessions") {
+		t.Fatalf("dashboard body missing stat cards: %s", rec.Body.String())
+	}
+	if !strings.Contains(rec.Body.String(), "/management/config") {
+		t.Fatalf("dashboard body missing navigation links: %s", rec.Body.String())
+	}
+}
+
+func TestDashboardStatsRequiresSession(t *testing.T) {
+	mux := http.NewServeMux()
+	RegisterRoutes(mux, NewHandler(Options{Password: "secret"}))
+
+	req := httptest.NewRequest(http.MethodGet, "/management/dashboard/stats", nil)
+	req.Header.Set("HX-Request", "true")
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusFound {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusFound)
+	}
+	if got := rec.Header().Get("Location"); got != "/management/login" {
+		t.Fatalf("Location = %q, want /management/login", got)
+	}
+}
+
+func TestDashboardStatsHXFragment(t *testing.T) {
+	handler := NewHandler(Options{Password: "secret"})
+	mux := http.NewServeMux()
+	RegisterRoutes(mux, handler)
+
+	token, expires, err := handler.sessions.create(time.Now())
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	req := httptest.NewRequest(http.MethodGet, "/management/dashboard/stats", nil)
+	req.Header.Set("HX-Request", "true")
+	req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: token, Path: "/management", Expires: expires})
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+	}
+	body := rec.Body.String()
+	if strings.Contains(body, "<!doctype html>") {
+		t.Fatalf("fragment unexpectedly contains full page: %s", body)
+	}
+	if !strings.Contains(body, `id="dashboard-stats"`) {
+		t.Fatalf("fragment missing dashboard-stats root: %s", body)
+	}
+	if !strings.Contains(body, "Active sessions") {
+		t.Fatalf("fragment missing stats: %s", body)
+	}
+}
+
+func TestDashboardStatsNormalRequestRedirectsToDashboard(t *testing.T) {
+	handler := NewHandler(Options{Password: "secret"})
+	mux := http.NewServeMux()
+	RegisterRoutes(mux, handler)
+
+	token, expires, err := handler.sessions.create(time.Now())
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	req := httptest.NewRequest(http.MethodGet, "/management/dashboard/stats", nil)
+	req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: token, Path: "/management", Expires: expires})
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusFound {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusFound)
+	}
+	if got := rec.Header().Get("Location"); got != "/management/dashboard" {
+		t.Fatalf("Location = %q, want /management/dashboard", got)
+	}
 }
 
 func TestTranslationsContainRequiredKeys(t *testing.T) {
@@ -151,7 +229,22 @@ func TestTranslationsContainRequiredKeys(t *testing.T) {
 		"login.submit",
 		"login.invalid",
 		"dashboard.title",
-		"dashboard.placeholder",
+		"dashboard.subtitle",
+		"dashboard.overview",
+		"dashboard.refresh",
+		"dashboard.stat.sessions",
+		"dashboard.stat.sessions_hint",
+		"dashboard.stat.ui_mode",
+		"dashboard.stat.ui_mode_value",
+		"dashboard.stat.ui_mode_hint",
+		"dashboard.stat.assets",
+		"dashboard.stat.assets_value",
+		"dashboard.stat.assets_hint",
+		"nav.config",
+		"nav.auth_files",
+		"nav.quota",
+		"nav.logs",
+		"nav.system",
 	}
 	for _, lang := range []string{"en", "zh"} {
 		for _, key := range required {
@@ -178,5 +271,24 @@ func TestStaticHandlerServesEmbeddedCSS(t *testing.T) {
 	}
 	if !strings.Contains(rec.Body.String(), ".app-shell") {
 		t.Fatalf("static css did not contain app shell class: %s", rec.Body.String())
+	}
+}
+
+func TestStaticHandlerServesEmbeddedHTMX(t *testing.T) {
+	mux := http.NewServeMux()
+	RegisterRoutes(mux, NewHandler(Options{}))
+
+	req := httptest.NewRequest(http.MethodGet, "/static/htmx.min.js", nil)
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+	}
+	if contentType := rec.Header().Get("Content-Type"); !strings.Contains(contentType, "javascript") {
+		t.Fatalf("Content-Type = %q, want javascript", contentType)
+	}
+	if !strings.Contains(rec.Body.String(), "htmx") {
+		t.Fatalf("static htmx asset did not contain htmx marker")
 	}
 }

@@ -69,6 +69,17 @@ func (s *sessionStore) delete(token string) {
 	s.mu.Unlock()
 }
 
+func (s *sessionStore) count(now time.Time) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for token, expires := range s.sessions {
+		if !now.Before(expires) {
+			delete(s.sessions, token)
+		}
+	}
+	return len(s.sessions)
+}
+
 func (h *Handler) authenticate(password string) bool {
 	if h == nil || h.password == "" || password == "" {
 		return false

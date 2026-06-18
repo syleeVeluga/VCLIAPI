@@ -5,6 +5,7 @@ import (
 	"embed"
 	"io/fs"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -60,6 +61,7 @@ func RegisterRoutes(mux *http.ServeMux, handler *Handler) {
 	mux.HandleFunc("POST /management/login", handler.LoginSubmit)
 	mux.HandleFunc("POST /management/logout", handler.Logout)
 	mux.HandleFunc("GET /management/dashboard", handler.requireAuth(handler.Dashboard))
+	mux.HandleFunc("GET /management/dashboard/stats", handler.requireAuth(handler.DashboardStats))
 }
 
 // StaticHandler serves embedded management UI static assets.
@@ -154,11 +156,71 @@ func (h *Handler) Dashboard(w http.ResponseWriter, r *http.Request) {
 	lang := preferredLanguage(r)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_ = pages.DashboardPage(pages.DashboardPageData{
-		Title:        title,
-		Lang:         lang,
-		Heading:      T(lang, "dashboard.title"),
-		Placeholder:  T(lang, "dashboard.placeholder"),
-		NavDashboard: T(lang, "nav.dashboard"),
-		NavLogout:    T(lang, "nav.logout"),
+		Layout:          h.layoutData(title, lang, "/management/dashboard"),
+		Heading:         T(lang, "dashboard.title"),
+		Subtitle:        T(lang, "dashboard.subtitle"),
+		OverviewHeading: T(lang, "dashboard.overview"),
+		RefreshLabel:    T(lang, "dashboard.refresh"),
+		Stats:           h.dashboardStats(lang),
 	}).Render(r.Context(), w)
+}
+
+// DashboardStats renders the htmx-refreshable dashboard stat card fragment.
+func (h *Handler) DashboardStats(w http.ResponseWriter, r *http.Request) {
+	if !isHXRequest(r) {
+		http.Redirect(w, r, "/management/dashboard", http.StatusFound)
+		return
+	}
+	lang := preferredLanguage(r)
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_ = pages.DashboardStats(h.dashboardStats(lang), T(lang, "dashboard.refresh")).Render(r.Context(), w)
+}
+
+func (h *Handler) layoutData(title, lang, activePath string) pages.LayoutData {
+	return pages.LayoutData{
+		Title:         title,
+		Lang:          lang,
+		Authenticated: true,
+		NavItems: []pages.NavItem{
+			{Path: "/management/dashboard", Label: T(lang, "nav.dashboard"), Active: activePath == "/management/dashboard"},
+			{Path: "/management/config", Label: T(lang, "nav.config")},
+			{Path: "/management/auth-files", Label: T(lang, "nav.auth_files")},
+			{Path: "/management/quota", Label: T(lang, "nav.quota")},
+			{Path: "/management/logs", Label: T(lang, "nav.logs")},
+			{Path: "/management/system", Label: T(lang, "nav.system")},
+		},
+		NavLogout: T(lang, "nav.logout"),
+	}
+}
+
+func (h *Handler) dashboardStats(lang string) []pages.DashboardStat {
+	sessionCount := 0
+	if h != nil && h.sessions != nil {
+		sessionCount = h.sessions.count(time.Now())
+	}
+	return []pages.DashboardStat{
+		{
+			Label: T(lang, "dashboard.stat.sessions"),
+			Value: formatCount(sessionCount),
+			Hint:  T(lang, "dashboard.stat.sessions_hint"),
+		},
+		{
+			Label: T(lang, "dashboard.stat.ui_mode"),
+			Value: T(lang, "dashboard.stat.ui_mode_value"),
+			Hint:  T(lang, "dashboard.stat.ui_mode_hint"),
+		},
+		{
+			Label: T(lang, "dashboard.stat.assets"),
+			Value: T(lang, "dashboard.stat.assets_value"),
+			Hint:  T(lang, "dashboard.stat.assets_hint"),
+		},
+	}
+}
+
+func isHXRequest(r *http.Request) bool {
+	return r != nil && strings.EqualFold(r.Header.Get("HX-Request"), "true")
+}
+
+func formatCount(value int) string {
+	return strconv.Itoa(value)
 }

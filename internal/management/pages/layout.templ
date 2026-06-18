@@ -4,9 +4,14 @@ type LayoutData struct {
 	Title         string
 	Lang          string
 	Authenticated bool
-	ActivePath    string
-	NavDashboard  string
+	NavItems      []NavItem
 	NavLogout     string
+}
+
+type NavItem struct {
+	Path   string
+	Label  string
+	Active bool
 }
 
 templ Layout(data LayoutData) {
@@ -17,6 +22,7 @@ templ Layout(data LayoutData) {
 			<meta name="viewport" content="width=device-width, initial-scale=1"/>
 			<title>{ data.Title }</title>
 			<link rel="stylesheet" href="/static/app.css"/>
+			<script src="/static/htmx.min.js" defer></script>
 		</head>
 		<body>
 			<div class="app-shell">
@@ -24,7 +30,13 @@ templ Layout(data LayoutData) {
 					<aside class="sidebar">
 						<a class="brand" href="/management/dashboard">Veluga Proxy</a>
 						<nav class="nav-list" aria-label="Management">
-							<a class="nav-link active" href="/management/dashboard">{ data.NavDashboard }</a>
+							for _, item := range data.NavItems {
+								if item.Active {
+									<a class="nav-link active" href={ templ.SafeURL(item.Path) }>{ item.Label }</a>
+								} else {
+									<a class="nav-link" href={ templ.SafeURL(item.Path) }>{ item.Label }</a>
+								}
+							}
 						</nav>
 						<form method="post" action="/management/logout">
 							<button class="link-button" type="submit">{ data.NavLogout }</button>

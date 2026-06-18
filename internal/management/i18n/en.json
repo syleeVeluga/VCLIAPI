@@ -1,11 +1,26 @@
 {
   "app.title": "Veluga Proxy",
   "nav.dashboard": "Dashboard",
+  "nav.config": "Config",
+  "nav.auth_files": "Auth files",
+  "nav.quota": "Quota",
+  "nav.logs": "Logs",
+  "nav.system": "System",
   "nav.logout": "Sign out",
   "login.title": "Management sign in",
   "login.password": "Management key",
   "login.submit": "Sign in",
   "login.invalid": "Invalid management key.",
   "dashboard.title": "Dashboard",
-  "dashboard.placeholder": "Management UI foundation is active."
+  "dashboard.subtitle": "Management UI foundation is active.",
+  "dashboard.overview": "Overview",
+  "dashboard.refresh": "Refresh",
+  "dashboard.stat.sessions": "Active sessions",
+  "dashboard.stat.sessions_hint": "In-memory management sessions",
+  "dashboard.stat.ui_mode": "UI mode",
+  "dashboard.stat.ui_mode_value": "Server rendered",
+  "dashboard.stat.ui_mode_hint": "templ plus htmx",
+  "dashboard.stat.assets": "Assets",
+  "dashboard.stat.assets_value": "Embedded",
+  "dashboard.stat.assets_hint": "Served from the Go binary"
 }
