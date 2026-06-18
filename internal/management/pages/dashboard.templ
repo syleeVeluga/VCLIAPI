@@ -1,19 +1,58 @@
 package pages
 
 type DashboardPageData struct {
-	Title        string
-	Lang         string
-	Heading      string
-	Placeholder  string
-	NavDashboard string
-	NavLogout    string
+	Layout          LayoutData
+	Heading         string
+	Subtitle        string
+	OverviewHeading string
+	RefreshLabel    string
+	Stats           []DashboardStat
+}
+
+type DashboardStat struct {
+	Label string
+	Value string
+	Hint  string
 }
 
 templ DashboardPage(data DashboardPageData) {
-	@Layout(LayoutData{Title: data.Title, Lang: data.Lang, Authenticated: true, ActivePath: "/management/dashboard", NavDashboard: data.NavDashboard, NavLogout: data.NavLogout}) {
+	@Layout(data.Layout) {
 		<section class="page-header">
 			<h1>{ data.Heading }</h1>
-			<p>{ data.Placeholder }</p>
+			<p>{ data.Subtitle }</p>
+		</section>
+		<section class="dashboard-section" aria-labelledby="dashboard-overview-heading">
+			<div class="section-row">
+				<h2 id="dashboard-overview-heading">{ data.OverviewHeading }</h2>
+				<button
+					type="button"
+					class="secondary-button"
+					hx-get="/management/dashboard/stats"
+					hx-target="#dashboard-stats"
+					hx-swap="outerHTML"
+				>{ data.RefreshLabel }</button>
+			</div>
+			@DashboardStats(data.Stats, data.RefreshLabel)
 		</section>
 	}
+}
+
+templ DashboardStats(stats []DashboardStat, refreshLabel string) {
+	<div
+		id="dashboard-stats"
+		class="stat-grid"
+		hx-get="/management/dashboard/stats"
+		hx-trigger="load, every 30s"
+		hx-swap="outerHTML"
+		aria-live="polite"
+	>
+		for _, stat := range stats {
+			<article class="stat-card">
+				<span class="stat-label">{ stat.Label }</span>
+				<strong class="stat-value">{ stat.Value }</strong>
+				<span class="stat-hint">{ stat.Hint }</span>
+			</article>
+		}
+		<span class="sr-only">{ refreshLabel }</span>
+	</div>
 }

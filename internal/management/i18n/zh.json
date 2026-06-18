@@ -1,11 +1,26 @@
 {
   "app.title": "Veluga Proxy",
   "nav.dashboard": "仪表盘",
+  "nav.config": "配置",
+  "nav.auth_files": "认证文件",
+  "nav.quota": "配额",
+  "nav.logs": "日志",
+  "nav.system": "系统",
   "nav.logout": "退出登录",
   "login.title": "管理登录",
   "login.password": "管理密钥",
   "login.submit": "登录",
   "login.invalid": "管理密钥无效。",
   "dashboard.title": "仪表盘",
-  "dashboard.placeholder": "管理界面基础已启用。"
+  "dashboard.subtitle": "管理界面基础已启用。",
+  "dashboard.overview": "概览",
+  "dashboard.refresh": "刷新",
+  "dashboard.stat.sessions": "活动会话",
+  "dashboard.stat.sessions_hint": "内存中的管理会话",
+  "dashboard.stat.ui_mode": "界面模式",
+  "dashboard.stat.ui_mode_value": "服务端渲染",
+  "dashboard.stat.ui_mode_hint": "templ 加 htmx",
+  "dashboard.stat.assets": "资源",
+  "dashboard.stat.assets_value": "已嵌入",
+  "dashboard.stat.assets_hint": "由 Go 二进制文件提供"
 }
