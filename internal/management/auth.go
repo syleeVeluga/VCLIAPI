@@ -135,11 +135,11 @@ func (h *Handler) clearSessionCookie(w http.ResponseWriter) {
 
 func preferredLanguage(r *http.Request) string {
 	if r == nil {
-		return "en"
+		return "ko"
 	}
 	header := r.Header.Get("Accept-Language")
 	if header == "" {
-		return "en"
+		return "ko"
 	}
 	first := strings.Split(header, ",")[0]
 	return normalizeLang(first)

@@ -1,9 +1,9 @@
 package tui
 
 // i18n provides a simple internationalization system for the TUI.
-// Supported locales: "zh" (Chinese, default), "en" (English).
+// Supported locales: "ko" (Korean, default), "zh" (Chinese), "en" (English).
 
-var currentLocale = "en"
+var currentLocale = "ko"
 
 // SetLocale changes the active locale.
 func SetLocale(locale string) {
@@ -17,12 +17,15 @@ func CurrentLocale() string {
 	return currentLocale
 }
 
-// ToggleLocale switches between zh and en.
+// ToggleLocale switches between ko, zh, and en.
 func ToggleLocale() {
-	if currentLocale == "zh" {
-		currentLocale = "en"
-	} else {
+	switch currentLocale {
+	case "ko":
 		currentLocale = "zh"
+	case "zh":
+		currentLocale = "en"
+	default:
+		currentLocale = "ko"
 	}
 }
 
@@ -33,8 +36,8 @@ func T(key string) string {
 			return v
 		}
 	}
-	// Fallback to English
-	if m, ok := locales["en"]; ok {
+	// Fallback to Korean
+	if m, ok := locales["ko"]; ok {
 		if v, ok := m[key]; ok {
 			return v
 		}
@@ -43,6 +46,7 @@ func T(key string) string {
 }
 
 var locales = map[string]map[string]string{
+	"ko": koStrings,
 	"zh": zhStrings,
 	"en": enStrings,
 }
@@ -52,13 +56,169 @@ var locales = map[string]map[string]string{
 // ──────────────────────────────────────────
 var zhTabNames = []string{"仪表盘", "配置", "认证文件", "API 密钥", "OAuth", "日志"}
 var enTabNames = []string{"Dashboard", "Config", "Auth Files", "API Keys", "OAuth", "Logs"}
+var koTabNames = []string{"대시보드", "설정", "인증 파일", "API 키", "OAuth", "로그"}
 
 // TabNames returns tab names in the current locale.
 func TabNames() []string {
-	if currentLocale == "zh" {
+	switch currentLocale {
+	case "ko":
+		return koTabNames
+	case "zh":
 		return zhTabNames
+	default:
+		return enTabNames
 	}
-	return enTabNames
+}
+
+var koStrings = map[string]string{
+	// ── Common ──
+	"loading":      "로딩 중...",
+	"refresh":      "새로 고침",
+	"save":         "저장",
+	"cancel":       "취소",
+	"confirm":      "확인",
+	"yes":          "예",
+	"no":           "아니요",
+	"error":        "오류",
+	"success":      "성공",
+	"navigate":     "이동",
+	"scroll":       "스크롤",
+	"enter_save":   "Enter: 저장",
+	"esc_cancel":   "Esc: 취소",
+	"enter_submit": "Enter: 제출",
+	"press_r":      "[r] 새로 고침",
+	"press_scroll": "[↑↓] 스크롤",
+	"not_set":      "(설정 안 됨)",
+	"error_prefix": "⚠ 오류: ",
+
+	// ── Status bar ──
+	"status_left":                 " VelugaCLIProxyAPI 관리 터미널",
+	"status_right":                "Tab/Shift+Tab: 전환 • L: 언어 • q/Ctrl+C: 종료 ",
+	"initializing_tui":            "초기화 중...",
+	"auth_gate_title":             "🔐 관리 API 연결",
+	"auth_gate_help":              " 관리 비밀번호를 입력하고 Enter를 눌러 연결하세요",
+	"auth_gate_password":          "비밀번호",
+	"auth_gate_enter":             " Enter: 연결 • q/Ctrl+C: 종료 • L: 언어",
+	"auth_gate_connecting":        "연결 중...",
+	"auth_gate_connect_fail":      "연결 실패: %s",
+	"auth_gate_password_required": "비밀번호를 입력하세요",
+
+	// ── Dashboard ──
+	"dashboard_title":  "📊 대시보드",
+	"dashboard_help":   " [r] 새로 고침 • [↑↓] 스크롤",
+	"connected":        "● 연결됨",
+	"mgmt_keys":        "관리 키",
+	"auth_files_label": "인증 파일",
+	"active_suffix":    "활성",
+	"total_requests":   "요청",
+	"success_label":    "성공",
+	"failure_label":    "실패",
+	"total_tokens":     "전체 토큰",
+	"current_config":   "현재 설정",
+	"debug_mode":       "디버그 모드",
+	"usage_stats":      "사용량 통계",
+	"log_to_file":      "파일 로그",
+	"retry_count":      "재시도 횟수",
+	"proxy_url":        "프록시 URL",
+	"routing_strategy": "라우팅 전략",
+	"model_stats":      "모델 통계",
+	"model":            "모델",
+	"requests":         "요청 수",
+	"tokens":           "토큰",
+	"bool_yes":         "예 ✓",
+	"bool_no":          "아니요",
+
+	// ── Config ──
+	"config_title":      "⚙ 설정",
+	"config_help1":      "  [↑↓/jk] 이동 • [Enter/Space] 편집 • [r] 새로 고침",
+	"config_help2":      "  불리언: Enter로 전환 • 텍스트/숫자: Enter 입력, Enter 확인, Esc 취소",
+	"updated_ok":        "✓ 업데이트 완료",
+	"no_config":         "  설정이 로드되지 않았습니다",
+	"invalid_int":       "유효하지 않은 정수",
+	"section_server":    "서버",
+	"section_logging":   "로그 및 통계",
+	"section_quota":     "할당량 초과 처리",
+	"section_routing":   "라우팅",
+	"section_websocket": "WebSocket",
+	"section_other":     "기타",
+
+	// ── Auth Files ──
+	"auth_title":      "🔑 인증 파일",
+	"auth_help1":      " [↑↓/jk] 이동 • [Enter] 펼치기 • [e] 활성/비활성 • [d] 삭제 • [r] 새로 고침",
+	"auth_help2":      " [1] prefix 편집 • [2] proxy_url 편집 • [3] priority 편집",
+	"no_auth_files":   "  인증 파일이 없습니다",
+	"confirm_delete":  "⚠ %s 삭제? [y/n]",
+	"deleted":         "%s 삭제됨",
+	"enabled":         "활성화됨",
+	"disabled":        "비활성화됨",
+	"updated_field":   "%s의 %s 업데이트됨",
+	"status_active":   "활성",
+	"status_disabled": "비활성",
+
+	// ── API Keys ──
+	"keys_title":         "🔐 API 키",
+	"keys_help":          " [↑↓/jk] 이동 • [a] 추가 • [e] 편집 • [d] 삭제 • [c] 복사 • [r] 새로 고침",
+	"no_keys":            "  API 키가 없습니다. [a]로 추가하세요",
+	"access_keys":        "액세스 API 키",
+	"confirm_delete_key": "⚠ %s 삭제? [y/n]",
+	"key_added":          "API 키 추가됨",
+	"key_updated":        "API 키 업데이트됨",
+	"key_deleted":        "API 키 삭제됨",
+	"copied":             "✓ 클립보드에 복사됨",
+	"copy_failed":        "✗ 복사 실패",
+	"new_key_prompt":     "  새 키: ",
+	"edit_key_prompt":    "  키 편집: ",
+	"enter_add":          "    Enter: 추가 • Esc: 취소",
+	"enter_save_esc":     "    Enter: 저장 • Esc: 취소",
+
+	// ── OAuth ──
+	"oauth_title":        "🔐 OAuth 로그인",
+	"oauth_select":       "  공급자를 선택하고 [Enter]를 눌러 OAuth 로그인을 시작하세요:",
+	"oauth_help":         "  [↑↓/jk] 이동 • [Enter] 로그인 • [Esc] 상태 지우기",
+	"oauth_initiating":   "⏳ %s 로그인 초기화 중...",
+	"oauth_success":      "인증 성공! Auth Files 탭을 새로 고쳐 새 자격 증명을 확인하세요.",
+	"oauth_completed":    "인증 흐름이 완료되었습니다.",
+	"oauth_failed":       "인증 실패",
+	"oauth_timeout":      "OAuth 흐름 시간 초과(5분)",
+	"oauth_press_esc":    "  [Esc]를 눌러 취소",
+	"oauth_auth_url":     "  인증 링크:",
+	"oauth_remote_hint":  "  원격 브라우저 모드: 위 링크를 브라우저에서 열어 인증한 뒤 콜백 URL을 아래에 붙여넣으세요.",
+	"oauth_callback_url": "  콜백 URL:",
+	"oauth_press_c":      "  [c] 콜백 URL 입력 • [Esc] 돌아가기",
+	"oauth_submitting":   "⏳ 콜백 제출 중...",
+	"oauth_submit_ok":    "✓ 콜백 제출됨, 대기 중...",
+	"oauth_submit_fail":  "✗ 콜백 제출 실패",
+	"oauth_waiting":      "  인증 대기 중...",
+
+	// ── Usage ──
+	"usage_title":         "📈 사용량 통계",
+	"usage_help":          " [r] 새로 고침 • [↑↓] 스크롤",
+	"usage_no_data":       "  사용량 데이터를 사용할 수 없습니다",
+	"usage_total_reqs":    "전체 요청 수",
+	"usage_total_tokens":  "전체 토큰 수",
+	"usage_success":       "성공",
+	"usage_failure":       "실패",
+	"usage_total_token_l": "전체 토큰",
+	"usage_rpm":           "RPM",
+	"usage_tpm":           "TPM",
+	"usage_req_by_hour":   "시간별 요청 추이",
+	"usage_tok_by_hour":   "시간별 토큰 사용 추이",
+	"usage_req_by_day":    "일별 요청 추이",
+	"usage_api_detail":    "API 상세 통계",
+	"usage_input":         "입력",
+	"usage_output":        "출력",
+	"usage_cached":        "캐시됨",
+	"usage_reasoning":     "추론",
+	"usage_time":          "시간",
+
+	// ── Logs ──
+	"logs_title":       "📋 로그",
+	"logs_auto_scroll": "● 자동 스크롤",
+	"logs_paused":      "○ 일시 정지",
+	"logs_filter":      "필터",
+	"logs_lines":       "줄 수",
+	"logs_help":        " [a] 자동 스크롤 • [c] 지우기 • [1] 전체 [2] info+ [3] warn+ [4] error • [↑↓] 스크롤",
+	"logs_waiting":     "  로그 출력을 기다리는 중...",
 }
 
 var zhStrings = map[string]string{

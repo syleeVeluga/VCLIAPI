@@ -42,7 +42,7 @@ func loadTranslations() translations {
 	return out
 }
 
-// T returns the localized string for key, falling back to English and then key.
+// T returns the localized string for key, falling back to Korean and then key.
 func T(lang, key string, args ...any) string {
 	lang = normalizeLang(lang)
 	if value := defaultTranslations.lookup(lang, key); value != "" {
@@ -51,7 +51,7 @@ func T(lang, key string, args ...any) string {
 		}
 		return value
 	}
-	if value := defaultTranslations.lookup("en", key); value != "" {
+	if value := defaultTranslations.lookup("ko", key); value != "" {
 		if len(args) > 0 {
 			return fmt.Sprintf(value, args...)
 		}
@@ -74,7 +74,7 @@ func (t translations) lookup(lang, key string) string {
 func normalizeLang(lang string) string {
 	lang = strings.TrimSpace(strings.ToLower(lang))
 	if lang == "" {
-		return "en"
+		return "ko"
 	}
 	if idx := strings.IndexAny(lang, "-_"); idx >= 0 {
 		lang = lang[:idx]

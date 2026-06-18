@@ -137,13 +137,13 @@ func TestAuthenticatedDashboard(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 	}
-	if !strings.Contains(rec.Body.String(), "Management UI foundation is active.") {
+	if !strings.Contains(rec.Body.String(), "관리 UI 기반이 활성화되었습니다.") {
 		t.Fatalf("dashboard body missing placeholder: %s", rec.Body.String())
 	}
 	if !strings.Contains(rec.Body.String(), `hx-get="/management/dashboard/stats"`) {
 		t.Fatalf("dashboard body missing htmx stats refresh: %s", rec.Body.String())
 	}
-	if !strings.Contains(rec.Body.String(), "Active sessions") {
+	if !strings.Contains(rec.Body.String(), "활성 세션") {
 		t.Fatalf("dashboard body missing stat cards: %s", rec.Body.String())
 	}
 	if !strings.Contains(rec.Body.String(), "/management/config") {
@@ -193,7 +193,7 @@ func TestDashboardStatsHXFragment(t *testing.T) {
 	if !strings.Contains(body, `id="dashboard-stats"`) {
 		t.Fatalf("fragment missing dashboard-stats root: %s", body)
 	}
-	if !strings.Contains(body, "Active sessions") {
+	if !strings.Contains(body, "활성 세션") {
 		t.Fatalf("fragment missing stats: %s", body)
 	}
 }
@@ -331,9 +331,9 @@ func TestSimplePagesRender(t *testing.T) {
 		path string
 		want string
 	}{
-		{path: "/management/quota", want: "Quota provider sections"},
-		{path: "/management/system", want: "Server-rendered management UI runtime details."},
-		{path: "/management/placeholder", want: "later slices"},
+		{path: "/management/quota", want: "할당량 공급자 섹션"},
+		{path: "/management/system", want: "서버 렌더링 관리 UI 런타임 세부 정보입니다."},
+		{path: "/management/placeholder", want: "이후 슬라이스"},
 	} {
 		req := httptest.NewRequest(http.MethodGet, tc.path, nil)
 		req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: token, Path: "/management", Expires: expires})
@@ -760,7 +760,7 @@ func TestTranslationsContainRequiredKeys(t *testing.T) {
 		"logs.next",
 		"logs.page",
 	}
-	for _, lang := range []string{"en", "zh"} {
+	for _, lang := range []string{"ko", "en", "zh"} {
 		for _, key := range required {
 			if got := defaultTranslations.lookup(lang, key); got == "" {
 				t.Fatalf("%s translation %q is missing", lang, key)
