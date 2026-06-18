@@ -1,0 +1,16 @@
+package pages
+
+type PlaceholderPageData struct {
+	Layout      LayoutData
+	Heading     string
+	Description string
+}
+
+templ PlaceholderPage(data PlaceholderPageData) {
+	@Layout(data.Layout) {
+		<section class="page-header">
+			<h1>{ data.Heading }</h1>
+			<p>{ data.Description }</p>
+		</section>
+	}
+}

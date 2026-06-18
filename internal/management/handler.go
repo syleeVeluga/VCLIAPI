@@ -29,6 +29,7 @@ type Handler struct {
 	password     string
 	cookieSecure bool
 	sessions     *sessionStore
+	settings     *settingsStore
 }
 
 // NewHandler creates a management UI handler.
@@ -42,6 +43,7 @@ func NewHandler(options Options) *Handler {
 		password:     strings.TrimSpace(options.Password),
 		cookieSecure: options.CookieSecure,
 		sessions:     newSessionStore(options.SessionTTL),
+		settings:     newSettingsStore(),
 	}
 }
 
@@ -62,6 +64,11 @@ func RegisterRoutes(mux *http.ServeMux, handler *Handler) {
 	mux.HandleFunc("POST /management/logout", handler.Logout)
 	mux.HandleFunc("GET /management/dashboard", handler.requireAuth(handler.Dashboard))
 	mux.HandleFunc("GET /management/dashboard/stats", handler.requireAuth(handler.DashboardStats))
+	mux.HandleFunc("GET /management/config", handler.requireAuth(handler.ConfigPage))
+	mux.HandleFunc("POST /management/config", handler.requireAuth(handler.ConfigSubmit))
+	mux.HandleFunc("GET /management/quota", handler.requireAuth(handler.QuotaPage))
+	mux.HandleFunc("GET /management/system", handler.requireAuth(handler.SystemPage))
+	mux.HandleFunc("GET /management/placeholder", handler.requireAuth(handler.PlaceholderPage))
 }
 
 // StaticHandler serves embedded management UI static assets.
@@ -183,11 +190,12 @@ func (h *Handler) layoutData(title, lang, activePath string) pages.LayoutData {
 		Authenticated: true,
 		NavItems: []pages.NavItem{
 			{Path: "/management/dashboard", Label: T(lang, "nav.dashboard"), Active: activePath == "/management/dashboard"},
-			{Path: "/management/config", Label: T(lang, "nav.config")},
-			{Path: "/management/auth-files", Label: T(lang, "nav.auth_files")},
-			{Path: "/management/quota", Label: T(lang, "nav.quota")},
-			{Path: "/management/logs", Label: T(lang, "nav.logs")},
-			{Path: "/management/system", Label: T(lang, "nav.system")},
+			{Path: "/management/config", Label: T(lang, "nav.config"), Active: activePath == "/management/config"},
+			{Path: "/management/auth-files", Label: T(lang, "nav.auth_files"), Active: activePath == "/management/auth-files"},
+			{Path: "/management/quota", Label: T(lang, "nav.quota"), Active: activePath == "/management/quota"},
+			{Path: "/management/logs", Label: T(lang, "nav.logs"), Active: activePath == "/management/logs"},
+			{Path: "/management/system", Label: T(lang, "nav.system"), Active: activePath == "/management/system"},
+			{Path: "/management/placeholder", Label: T(lang, "nav.placeholder"), Active: activePath == "/management/placeholder"},
 		},
 		NavLogout: T(lang, "nav.logout"),
 	}
@@ -223,4 +231,106 @@ func isHXRequest(r *http.Request) bool {
 
 func formatCount(value int) string {
 	return strconv.Itoa(value)
+}
+
+// ConfigPage renders the first server-side settings form.
+func (h *Handler) ConfigPage(w http.ResponseWriter, r *http.Request) {
+	h.renderConfigPage(w, r, "")
+}
+
+// ConfigSubmit validates and stores the first server-side settings form.
+func (h *Handler) ConfigSubmit(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "invalid form", http.StatusBadRequest)
+		return
+	}
+	next, err := parseSettingsForm(r)
+	if err != nil {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.WriteHeader(http.StatusBadRequest)
+		h.renderConfigPage(w, r, err.Error())
+		return
+	}
+	h.settings.update(next)
+	http.Redirect(w, r, "/management/config", http.StatusSeeOther)
+}
+
+// QuotaPage renders the first quota management page shell.
+func (h *Handler) QuotaPage(w http.ResponseWriter, r *http.Request) {
+	title, lang := h.pageContext(r)
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_ = pages.QuotaPage(pages.QuotaPageData{
+		Layout:         h.layoutData(title, lang, "/management/quota"),
+		Heading:        T(lang, "quota.title"),
+		Description:    T(lang, "quota.description"),
+		ProviderHeader: T(lang, "quota.provider"),
+		StatusHeader:   T(lang, "quota.status"),
+		Providers: []pages.QuotaProvider{
+			{Name: "Claude", Status: T(lang, "quota.status.pending")},
+			{Name: "Codex", Status: T(lang, "quota.status.pending")},
+			{Name: "Gemini CLI", Status: T(lang, "quota.status.pending")},
+			{Name: "Antigravity", Status: T(lang, "quota.status.pending")},
+			{Name: "XAI", Status: T(lang, "quota.status.pending")},
+			{Name: "Kimi", Status: T(lang, "quota.status.pending")},
+		},
+	}).Render(r.Context(), w)
+}
+
+// SystemPage renders the first system information page shell.
+func (h *Handler) SystemPage(w http.ResponseWriter, r *http.Request) {
+	title, lang := h.pageContext(r)
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_ = pages.SystemPage(pages.SystemPageData{
+		Layout:      h.layoutData(title, lang, "/management/system"),
+		Heading:     T(lang, "system.title"),
+		Description: T(lang, "system.description"),
+		Rows: []pages.SystemRow{
+			{Label: T(lang, "system.ui_mode"), Value: T(lang, "dashboard.stat.ui_mode_value")},
+			{Label: T(lang, "system.htmx"), Value: "2.0.10"},
+			{Label: T(lang, "system.templates"), Value: "templ"},
+		},
+	}).Render(r.Context(), w)
+}
+
+// PlaceholderPage renders a generic page for screens that have not migrated yet.
+func (h *Handler) PlaceholderPage(w http.ResponseWriter, r *http.Request) {
+	title, lang := h.pageContext(r)
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_ = pages.PlaceholderPage(pages.PlaceholderPageData{
+		Layout:      h.layoutData(title, lang, "/management/placeholder"),
+		Heading:     T(lang, "placeholder.title"),
+		Description: T(lang, "placeholder.description"),
+	}).Render(r.Context(), w)
+}
+
+func (h *Handler) renderConfigPage(w http.ResponseWriter, r *http.Request, message string) {
+	title, lang := h.pageContext(r)
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_ = pages.ConfigPage(pages.ConfigPageData{
+		Layout:          h.layoutData(title, lang, "/management/config"),
+		Heading:         T(lang, "config.title"),
+		Description:     T(lang, "config.description"),
+		LogsMaxLabel:    T(lang, "config.logs_max_total_size_mb"),
+		RequestLogLabel: T(lang, "config.request_log"),
+		WebsocketLabel:  T(lang, "config.websocket_auth"),
+		SubmitLabel:     T(lang, "config.save"),
+		ValidationError: message,
+		CurrentSettings: configSettingsView(h.settings.snapshot()),
+	}).Render(r.Context(), w)
+}
+
+func (h *Handler) pageContext(r *http.Request) (string, string) {
+	title := "Veluga Proxy"
+	if h != nil && strings.TrimSpace(h.title) != "" {
+		title = h.title
+	}
+	return title, preferredLanguage(r)
+}
+
+func configSettingsView(settings managementSettings) pages.ConfigSettings {
+	return pages.ConfigSettings{
+		LogsMaxTotalSizeMB: settings.LogsMaxTotalSizeMB,
+		RequestLog:         settings.RequestLog,
+		WebsocketAuth:      settings.WebsocketAuth,
+	}
 }

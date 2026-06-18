@@ -1,0 +1,42 @@
+package pages
+
+type QuotaPageData struct {
+	Layout         LayoutData
+	Heading        string
+	Description    string
+	ProviderHeader string
+	StatusHeader   string
+	Providers      []QuotaProvider
+}
+
+type QuotaProvider struct {
+	Name   string
+	Status string
+}
+
+templ QuotaPage(data QuotaPageData) {
+	@Layout(data.Layout) {
+		<section class="page-header">
+			<h1>{ data.Heading }</h1>
+			<p>{ data.Description }</p>
+		</section>
+		<section class="table-section">
+			<table>
+				<thead>
+					<tr>
+						<th>{ data.ProviderHeader }</th>
+						<th>{ data.StatusHeader }</th>
+					</tr>
+				</thead>
+				<tbody>
+					for _, provider := range data.Providers {
+						<tr>
+							<td>{ provider.Name }</td>
+							<td>{ provider.Status }</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</section>
+	}
+}

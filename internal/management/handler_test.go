@@ -219,6 +219,135 @@ func TestDashboardStatsNormalRequestRedirectsToDashboard(t *testing.T) {
 	}
 }
 
+func TestConfigPageRequiresSession(t *testing.T) {
+	mux := http.NewServeMux()
+	RegisterRoutes(mux, NewHandler(Options{Password: "secret"}))
+
+	req := httptest.NewRequest(http.MethodGet, "/management/config", nil)
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusFound {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusFound)
+	}
+	if got := rec.Header().Get("Location"); got != "/management/login" {
+		t.Fatalf("Location = %q, want /management/login", got)
+	}
+}
+
+func TestConfigPageRendersSettingsForm(t *testing.T) {
+	handler := NewHandler(Options{Password: "secret"})
+	mux := http.NewServeMux()
+	RegisterRoutes(mux, handler)
+
+	token, expires, err := handler.sessions.create(time.Now())
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	req := httptest.NewRequest(http.MethodGet, "/management/config", nil)
+	req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: token, Path: "/management", Expires: expires})
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, `name="logs_max_total_size_mb"`) {
+		t.Fatalf("config body missing logs max input: %s", body)
+	}
+	if !strings.Contains(body, `value="100"`) {
+		t.Fatalf("config body missing default value: %s", body)
+	}
+}
+
+func TestConfigSubmitValidatesLogsMax(t *testing.T) {
+	handler := NewHandler(Options{Password: "secret"})
+	mux := http.NewServeMux()
+	RegisterRoutes(mux, handler)
+
+	token, expires, err := handler.sessions.create(time.Now())
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	form := url.Values{"logs_max_total_size_mb": {"0"}}
+	req := httptest.NewRequest(http.MethodPost, "/management/config", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: token, Path: "/management", Expires: expires})
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
+	}
+	if !strings.Contains(rec.Body.String(), "between 1 and 10240 MB") {
+		t.Fatalf("body missing validation message: %s", rec.Body.String())
+	}
+}
+
+func TestConfigSubmitPersistsSettings(t *testing.T) {
+	handler := NewHandler(Options{Password: "secret"})
+	mux := http.NewServeMux()
+	RegisterRoutes(mux, handler)
+
+	token, expires, err := handler.sessions.create(time.Now())
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	form := url.Values{
+		"logs_max_total_size_mb": {"256"},
+		"request_log":            {"on"},
+		"websocket_auth":         {"on"},
+	}
+	req := httptest.NewRequest(http.MethodPost, "/management/config", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: token, Path: "/management", Expires: expires})
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
+	}
+	if got := rec.Header().Get("Location"); got != "/management/config" {
+		t.Fatalf("Location = %q, want /management/config", got)
+	}
+	settings := handler.settings.snapshot()
+	if settings.LogsMaxTotalSizeMB != 256 || !settings.RequestLog || !settings.WebsocketAuth {
+		t.Fatalf("settings = %#v", settings)
+	}
+}
+
+func TestSimplePagesRender(t *testing.T) {
+	handler := NewHandler(Options{Password: "secret"})
+	mux := http.NewServeMux()
+	RegisterRoutes(mux, handler)
+
+	token, expires, err := handler.sessions.create(time.Now())
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	for _, tc := range []struct {
+		path string
+		want string
+	}{
+		{path: "/management/quota", want: "Quota provider sections"},
+		{path: "/management/system", want: "Server-rendered management UI runtime details."},
+		{path: "/management/placeholder", want: "later slices"},
+	} {
+		req := httptest.NewRequest(http.MethodGet, tc.path, nil)
+		req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: token, Path: "/management", Expires: expires})
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s status = %d, want %d", tc.path, rec.Code, http.StatusOK)
+		}
+		if !strings.Contains(rec.Body.String(), tc.want) {
+			t.Fatalf("%s body missing %q: %s", tc.path, tc.want, rec.Body.String())
+		}
+	}
+}
+
 func TestTranslationsContainRequiredKeys(t *testing.T) {
 	required := []string{
 		"app.title",
@@ -245,6 +374,25 @@ func TestTranslationsContainRequiredKeys(t *testing.T) {
 		"nav.quota",
 		"nav.logs",
 		"nav.system",
+		"nav.placeholder",
+		"config.title",
+		"config.description",
+		"config.logs_max_total_size_mb",
+		"config.request_log",
+		"config.websocket_auth",
+		"config.save",
+		"quota.title",
+		"quota.description",
+		"quota.provider",
+		"quota.status",
+		"quota.status.pending",
+		"system.title",
+		"system.description",
+		"system.ui_mode",
+		"system.htmx",
+		"system.templates",
+		"placeholder.title",
+		"placeholder.description",
 	}
 	for _, lang := range []string{"en", "zh"} {
 		for _, key := range required {
