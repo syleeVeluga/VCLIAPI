@@ -64,5 +64,14 @@
   "oauth.start": "开始",
   "oauth.step.title": "%s OAuth",
   "oauth.step.description": "使用现有管理 API 端点启动、轮询状态并提交回调。",
-  "oauth.back": "返回 OAuth"
+  "oauth.back": "返回 OAuth",
+  "logs.title": "日志",
+  "logs.description": "查看分页的服务端渲染日志，并通过 SSE 接收新行。",
+  "logs.filter": "级别",
+  "logs.search": "搜索",
+  "logs.apply": "应用",
+  "logs.empty": "当前筛选条件下没有日志。",
+  "logs.prev": "上一页",
+  "logs.next": "下一页",
+  "logs.page": "第 %d 页"
 }

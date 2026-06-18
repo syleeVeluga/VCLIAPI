@@ -31,6 +31,8 @@ type Handler struct {
 	sessions     *sessionStore
 	settings     *settingsStore
 	authFiles    *authFileStore
+	logs         *logStore
+	logBroker    *logBroker
 }
 
 // NewHandler creates a management UI handler.
@@ -46,6 +48,8 @@ func NewHandler(options Options) *Handler {
 		sessions:     newSessionStore(options.SessionTTL),
 		settings:     newSettingsStore(),
 		authFiles:    newAuthFileStore(),
+		logs:         newLogStore(),
+		logBroker:    newLogBroker(),
 	}
 }
 
@@ -76,6 +80,8 @@ func RegisterRoutes(mux *http.ServeMux, handler *Handler) {
 	mux.HandleFunc("GET /management/auth-files/oauth-model-alias", handler.requireAuth(handler.AuthFilesOAuthModelAliasPage))
 	mux.HandleFunc("GET /management/oauth", handler.requireAuth(handler.OAuthPage))
 	mux.HandleFunc("GET /management/oauth/start", handler.requireAuth(handler.OAuthStartPage))
+	mux.HandleFunc("GET /management/logs", handler.requireAuth(handler.LogsPage))
+	mux.HandleFunc("GET /management/logs/stream", handler.requireAuth(handler.LogsStream))
 	mux.HandleFunc("GET /management/quota", handler.requireAuth(handler.QuotaPage))
 	mux.HandleFunc("GET /management/system", handler.requireAuth(handler.SystemPage))
 	mux.HandleFunc("GET /management/placeholder", handler.requireAuth(handler.PlaceholderPage))

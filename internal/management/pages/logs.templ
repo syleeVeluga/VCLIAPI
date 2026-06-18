@@ -1,0 +1,87 @@
+package pages
+
+type LogsPageData struct {
+	Layout        LayoutData
+	Heading       string
+	Description   string
+	FilterLabel   string
+	SearchLabel   string
+	ApplyLabel    string
+	EmptyText     string
+	PrevLabel     string
+	NextLabel     string
+	PageLabel     string
+	StreamURL     string
+	SelectedLevel string
+	SearchQuery   string
+	Entries       []LogEntry
+	HasPrev       bool
+	HasNext       bool
+	PrevURL       string
+	NextURL       string
+}
+
+type LogEntry struct {
+	Time    string
+	Level   string
+	Message string
+}
+
+templ LogsPage(data LogsPageData) {
+	@Layout(data.Layout) {
+		<section class="page-header">
+			<h1>{ data.Heading }</h1>
+			<p>{ data.Description }</p>
+		</section>
+		<form class="filter-row" hx-get="/management/logs" hx-target="#log-list" hx-swap="outerHTML">
+			<label>
+				<span>{ data.FilterLabel }</span>
+				<select name="level">
+					<option value="" selected?={ data.SelectedLevel == "" }>all</option>
+					<option value="info" selected?={ data.SelectedLevel == "info" }>info</option>
+					<option value="warn" selected?={ data.SelectedLevel == "warn" }>warn</option>
+					<option value="error" selected?={ data.SelectedLevel == "error" }>error</option>
+				</select>
+			</label>
+			<label>
+				<span>{ data.SearchLabel }</span>
+				<input name="q" value={ data.SearchQuery }/>
+			</label>
+			<button class="secondary-button" type="submit">{ data.ApplyLabel }</button>
+		</form>
+		@LogsList(data)
+	}
+}
+
+templ LogsList(data LogsPageData) {
+	<section
+		id="log-list"
+		class="logs-panel"
+		hx-ext="sse"
+		sse-connect={ data.StreamURL }
+		sse-swap="new-log"
+		hx-swap="afterbegin"
+		aria-live="polite"
+	>
+		if len(data.Entries) == 0 {
+			<p class="empty-state">{ data.EmptyText }</p>
+		} else {
+			for _, entry := range data.Entries {
+				<div class={ "log-line level-" + entry.Level }>
+					<span>{ entry.Time }</span>
+					<strong>{ entry.Level }</strong>
+					<code>{ entry.Message }</code>
+				</div>
+			}
+		}
+		<nav class="pagination" aria-label="Logs pagination">
+			if data.HasPrev {
+				<a class="secondary-button" hx-get={ templ.SafeURL(data.PrevURL) } hx-target="#log-list" hx-swap="outerHTML" href={ templ.SafeURL(data.PrevURL) }>{ data.PrevLabel }</a>
+			}
+			<span>{ data.PageLabel }</span>
+			if data.HasNext {
+				<a class="secondary-button" hx-get={ templ.SafeURL(data.NextURL) } hx-target="#log-list" hx-swap="outerHTML" href={ templ.SafeURL(data.NextURL) }>{ data.NextLabel }</a>
+			}
+		</nav>
+	</section>
+}
