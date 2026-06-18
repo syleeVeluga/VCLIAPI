@@ -375,7 +375,7 @@ func ConvertOpenAIResponsesRequestToGemini(modelName string, inputRawJSON []byte
 	contents := gjson.GetBytes(out, "contents")
 	if contents.Exists() && contents.IsArray() {
 		arr := contents.Array()
-		if len(arr) > 0 && arr[len(arr)-1].Get("role").String() == "model" {
+		if len(arr) > 0 && arr[len(arr)-1].Get("role").String() == "model" && !containsThoughtPart(arr[len(arr)-1]) {
 			out, _ = sjson.DeleteBytes(out, fmt.Sprintf("contents.%d", len(arr)-1))
 		}
 	}
@@ -465,6 +465,15 @@ func ConvertOpenAIResponsesRequestToGemini(modelName string, inputRawJSON []byte
 	result := out
 	result = common.AttachDefaultSafetySettings(result, "safetySettings")
 	return result
+}
+
+func containsThoughtPart(content gjson.Result) bool {
+	for _, part := range content.Get("parts").Array() {
+		if part.Get("thought").Bool() {
+			return true
+		}
+	}
+	return false
 }
 
 func openAIResponsesGeminiThoughtSignature(rawSignature string) string {

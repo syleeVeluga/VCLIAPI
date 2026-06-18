@@ -34,6 +34,15 @@ VelugaCLIProxyAPI Guides: [https://help.router-for.me/](https://help.router-for.
 
 see [MANAGEMENT_API.md](https://help.router-for.me/management/api)
 
+## Management UI
+
+- Embedded Go-rendered UI: `/management/*`
+- Legacy CPAMC compatibility route: `/management.html`
+
+The embedded UI is the target release path. The `/management.html` single-file
+UI remains available during the compatibility window when a local asset exists.
+See [docs/management-ui-release.md](docs/management-ui-release.md).
+
 ## Usage Statistics
 
 Since v6.10.0, VelugaCLIProxyAPI and [CPAMC](https://github.com/router-for-me/Cli-Proxy-API-Management-Center) no longer ship built-in usage statistics. If you need usage statistics, use:
@@ -50,5 +59,4 @@ Full VelugaCLIProxyAPI management center with request-level monitoring and cost 
 - Access: [docs/sdk-access.md](docs/sdk-access.md)
 - Watcher: [docs/sdk-watcher.md](docs/sdk-watcher.md)
 - Custom Provider Example: `examples/custom-provider`
-
 

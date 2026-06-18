@@ -12,14 +12,14 @@ agent guide for this work and must be read before implementation changes.
 
 ## Current Repository State
 
-- This checkout did not start as a Git repository.
-- Existing GitHub workflow files are treated as upstream coupling and should be
-  removed before local Git initialization.
-- `docs/README.md` was missing, so this plan adds documentation routing.
-- The React/Vite/Bun management UI currently exists under
-  `Cli-Proxy-API-Management-Center-main`.
-- Existing management API handlers live under `internal/api/handlers/management`.
-- Existing management asset compatibility lives under `internal/managementasset`.
+- Local PR-equivalent slices PR-001 through PR-008 have been implemented and
+  merged to `main`.
+- The embedded Go-rendered management UI is mounted under `/management/*`.
+- Existing management API handlers remain under `internal/api/handlers/management`.
+- Existing `management.html` compatibility remains under `internal/managementasset`
+  and is documented as deprecated compatibility.
+- The React/Vite/Bun management UI remains under
+  `Cli-Proxy-API-Management-Center-main` with a deprecation notice.
 
 ## Operating Model
 
@@ -74,3 +74,4 @@ The overall goal is complete only when all of these are true:
 - [PR breakdown](01-pr-breakdown.md)
 - [Local PR workflow](02-local-pr-workflow.md)
 - [Review checklist](03-review-checklist.md)
+- [Regression and final verification](04-regression-final.md)
