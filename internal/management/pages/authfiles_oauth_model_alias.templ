@@ -1,0 +1,50 @@
+package pages
+
+type AuthFilesOAuthModelAliasPageData struct {
+	Layout      LayoutData
+	Heading     string
+	Description string
+	NameLabel   string
+	AliasLabel  string
+	SaveLabel   string
+	Entries     []AuthFileEntry
+}
+
+templ AuthFilesOAuthModelAliasPage(data AuthFilesOAuthModelAliasPageData) {
+	@Layout(data.Layout) {
+		<section class="page-header">
+			<h1>{ data.Heading }</h1>
+			<p>{ data.Description }</p>
+		</section>
+		<section class="table-section">
+			<table>
+				<thead>
+					<tr>
+						<th>{ data.NameLabel }</th>
+						<th>{ data.AliasLabel }</th>
+						<th><span class="sr-only">{ data.SaveLabel }</span></th>
+					</tr>
+				</thead>
+				<tbody>
+					for _, entry := range data.Entries {
+						<tr>
+							<td>{ entry.Name }</td>
+							<td>
+								<form method="post" action="/management/auth-files/update" class="inline-form">
+									<input type="hidden" name="name" value={ entry.Name }/>
+									<input type="hidden" name="provider" value={ entry.Provider }/>
+									<input type="hidden" name="status" value={ entry.Status }/>
+									<input type="hidden" name="note" value={ entry.Note }/>
+									<input type="hidden" name="excluded_models" value={ entry.ExcludedModels }/>
+									<input name="model_alias" value={ entry.ModelAlias }/>
+									<button class="secondary-button" type="submit">{ data.SaveLabel }</button>
+								</form>
+							</td>
+							<td></td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</section>
+	}
+}

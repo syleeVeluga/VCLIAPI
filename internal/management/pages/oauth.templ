@@ -1,0 +1,59 @@
+package pages
+
+type OAuthPageData struct {
+	Layout      LayoutData
+	Heading     string
+	Description string
+	StartLabel  string
+	Providers   []OAuthProvider
+}
+
+type OAuthProvider struct {
+	Key   string
+	Label string
+}
+
+type OAuthStepPageData struct {
+	Layout       LayoutData
+	Heading      string
+	Description  string
+	Provider     string
+	AuthURLPath  string
+	StatusPath   string
+	CallbackPath string
+	BackLabel    string
+}
+
+templ OAuthPage(data OAuthPageData) {
+	@Layout(data.Layout) {
+		<section class="page-header">
+			<h1>{ data.Heading }</h1>
+			<p>{ data.Description }</p>
+		</section>
+		<section class="provider-grid">
+			for _, provider := range data.Providers {
+				<article class="provider-card">
+					<h2>{ provider.Label }</h2>
+					<a class="secondary-button" href={ templ.SafeURL("/management/oauth/start?provider=" + provider.Key) }>{ data.StartLabel }</a>
+				</article>
+			}
+		</section>
+	}
+}
+
+templ OAuthStepPage(data OAuthStepPageData) {
+	@Layout(data.Layout) {
+		<section class="page-header">
+			<h1>{ data.Heading }</h1>
+			<p>{ data.Description }</p>
+		</section>
+		<section class="step-list">
+			<ol>
+				<li><code>{ data.AuthURLPath }</code></li>
+				<li><code>{ data.StatusPath }</code></li>
+				<li><code>{ data.CallbackPath }</code></li>
+			</ol>
+			<a class="secondary-button" href="/management/oauth">{ data.BackLabel }</a>
+		</section>
+	}
+}
