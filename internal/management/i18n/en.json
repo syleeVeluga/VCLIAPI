@@ -64,5 +64,14 @@
   "oauth.start": "Start",
   "oauth.step.title": "%s OAuth",
   "oauth.step.description": "Use the existing management API endpoints for start, status polling, and callback submission.",
-  "oauth.back": "Back to OAuth"
+  "oauth.back": "Back to OAuth",
+  "logs.title": "Logs",
+  "logs.description": "Review paginated server-rendered log entries and receive new lines through SSE.",
+  "logs.filter": "Level",
+  "logs.search": "Search",
+  "logs.apply": "Apply",
+  "logs.empty": "No log entries match the current filter.",
+  "logs.prev": "Previous",
+  "logs.next": "Next",
+  "logs.page": "Page %d"
 }

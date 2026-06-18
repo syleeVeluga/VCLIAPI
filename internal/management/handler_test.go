@@ -1,6 +1,7 @@
 package management
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -543,6 +544,144 @@ func TestOAuthStartRejectsUnsupportedProvider(t *testing.T) {
 	}
 }
 
+func TestLogsPageRequiresSession(t *testing.T) {
+	mux := http.NewServeMux()
+	RegisterRoutes(mux, NewHandler(Options{Password: "secret"}))
+
+	req := httptest.NewRequest(http.MethodGet, "/management/logs", nil)
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusFound {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusFound)
+	}
+	if got := rec.Header().Get("Location"); got != "/management/login" {
+		t.Fatalf("Location = %q, want /management/login", got)
+	}
+}
+
+func TestLogsPageFullAndHXFragmentEscapesLogData(t *testing.T) {
+	handler := NewHandler(Options{Password: "secret"})
+	handler.appendLog(logEntry{
+		Time:    time.Date(2026, 6, 19, 1, 2, 3, 0, time.UTC),
+		Level:   "error",
+		Message: `<script>alert("token")</script>`,
+	})
+	mux := http.NewServeMux()
+	RegisterRoutes(mux, handler)
+
+	token, expires, err := handler.sessions.create(time.Now())
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	req := httptest.NewRequest(http.MethodGet, "/management/logs?level=error", nil)
+	req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: token, Path: "/management", Expires: expires})
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("full status = %d, want %d", rec.Code, http.StatusOK)
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, "<!doctype html>") {
+		t.Fatalf("full logs page missing layout: %s", body)
+	}
+	if strings.Contains(body, `<script>alert("token")</script>`) || !strings.Contains(body, `&lt;script&gt;alert(&#34;token&#34;)&lt;/script&gt;`) {
+		t.Fatalf("full logs page did not escape message: %s", body)
+	}
+	if !strings.Contains(body, `sse-connect="/management/logs/stream"`) {
+		t.Fatalf("full logs page missing sse connection: %s", body)
+	}
+
+	req = httptest.NewRequest(http.MethodGet, "/management/logs?level=error", nil)
+	req.Header.Set("HX-Request", "true")
+	req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: token, Path: "/management", Expires: expires})
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("fragment status = %d, want %d", rec.Code, http.StatusOK)
+	}
+	body = rec.Body.String()
+	if strings.Contains(body, "<!doctype html>") {
+		t.Fatalf("fragment unexpectedly contains full page: %s", body)
+	}
+	if !strings.Contains(body, `id="log-list"`) {
+		t.Fatalf("fragment missing log-list root: %s", body)
+	}
+}
+
+func TestLogsPaginationShowsNextLink(t *testing.T) {
+	handler := NewHandler(Options{Password: "secret"})
+	for i := 0; i < defaultLogsPageSize+1; i++ {
+		handler.appendLog(logEntry{
+			Time:    time.Date(2026, 6, 19, 1, 0, i, 0, time.UTC),
+			Level:   "info",
+			Message: "line " + formatCount(i),
+		})
+	}
+	mux := http.NewServeMux()
+	RegisterRoutes(mux, handler)
+
+	token, expires, err := handler.sessions.create(time.Now())
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	req := httptest.NewRequest(http.MethodGet, "/management/logs", nil)
+	req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: token, Path: "/management", Expires: expires})
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+	}
+	if !strings.Contains(rec.Body.String(), `page=2`) {
+		t.Fatalf("logs body missing next pagination link: %s", rec.Body.String())
+	}
+}
+
+func TestLogsStreamHeadersAndEscaping(t *testing.T) {
+	handler := NewHandler(Options{Password: "secret"})
+	mux := http.NewServeMux()
+	RegisterRoutes(mux, handler)
+
+	token, expires, err := handler.sessions.create(time.Now())
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	req := httptest.NewRequest(http.MethodGet, "/management/logs/stream", nil).WithContext(ctx)
+	req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: token, Path: "/management", Expires: expires})
+	rec := httptest.NewRecorder()
+	done := make(chan struct{})
+	go func() {
+		mux.ServeHTTP(rec, req)
+		close(done)
+	}()
+
+	waitForBody(t, rec, "event: ready")
+	handler.appendLog(logEntry{
+		Time:    time.Date(2026, 6, 19, 1, 2, 3, 0, time.UTC),
+		Level:   "warn",
+		Message: "<token>\nevent: injected",
+	})
+	waitForBody(t, rec, `&lt;token&gt;&#10;event: injected`)
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("logs stream did not stop after context cancellation")
+	}
+
+	if got := rec.Header().Get("Content-Type"); !strings.Contains(got, "text/event-stream") {
+		t.Fatalf("Content-Type = %q, want text/event-stream", got)
+	}
+	if got := rec.Header().Get("X-Accel-Buffering"); got != "no" {
+		t.Fatalf("X-Accel-Buffering = %q, want no", got)
+	}
+	if strings.Contains(rec.Body.String(), `<token>`) || strings.Contains(rec.Body.String(), "\nevent: injected") {
+		t.Fatalf("SSE body contains unescaped log message: %s", rec.Body.String())
+	}
+}
+
 func TestTranslationsContainRequiredKeys(t *testing.T) {
 	required := []string{
 		"app.title",
@@ -611,6 +750,15 @@ func TestTranslationsContainRequiredKeys(t *testing.T) {
 		"oauth.step.title",
 		"oauth.step.description",
 		"oauth.back",
+		"logs.title",
+		"logs.description",
+		"logs.filter",
+		"logs.search",
+		"logs.apply",
+		"logs.empty",
+		"logs.prev",
+		"logs.next",
+		"logs.page",
 	}
 	for _, lang := range []string{"en", "zh"} {
 		for _, key := range required {
@@ -619,6 +767,18 @@ func TestTranslationsContainRequiredKeys(t *testing.T) {
 			}
 		}
 	}
+}
+
+func waitForBody(t *testing.T, rec *httptest.ResponseRecorder, needle string) {
+	t.Helper()
+	deadline := time.Now().Add(time.Second)
+	for time.Now().Before(deadline) {
+		if strings.Contains(rec.Body.String(), needle) {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("body missing %q: %s", needle, rec.Body.String())
 }
 
 func TestStaticHandlerServesEmbeddedCSS(t *testing.T) {
