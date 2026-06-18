@@ -1,0 +1,26 @@
+package pages
+
+type LoginPageData struct {
+	Title         string
+	Lang          string
+	Heading       string
+	PasswordLabel string
+	SubmitLabel   string
+	Error         string
+}
+
+templ LoginPage(data LoginPageData) {
+	@Layout(LayoutData{Title: data.Title, Lang: data.Lang}) {
+		<section class="login-panel">
+			<h1>{ data.Heading }</h1>
+			if data.Error != "" {
+				<p class="form-error" role="alert">{ data.Error }</p>
+			}
+			<form method="post" action="/management/login" class="login-form">
+				<label for="password">{ data.PasswordLabel }</label>
+				<input id="password" name="password" type="password" autocomplete="current-password" required/>
+				<button type="submit">{ data.SubmitLabel }</button>
+			</form>
+		</section>
+	}
+}
