@@ -1,0 +1,56 @@
+package pages
+
+import "fmt"
+
+type ConfigPageData struct {
+	Layout          LayoutData
+	Heading         string
+	Description     string
+	LogsMaxLabel    string
+	RequestLogLabel string
+	WebsocketLabel  string
+	SubmitLabel     string
+	ValidationError string
+	CurrentSettings ConfigSettings
+}
+
+type ConfigSettings struct {
+	LogsMaxTotalSizeMB int
+	RequestLog         bool
+	WebsocketAuth      bool
+}
+
+templ ConfigPage(data ConfigPageData) {
+	@Layout(data.Layout) {
+		<section class="page-header">
+			<h1>{ data.Heading }</h1>
+			<p>{ data.Description }</p>
+		</section>
+		<section class="form-section">
+			if data.ValidationError != "" {
+				<p class="form-error" role="alert">{ data.ValidationError }</p>
+			}
+			<form method="post" action="/management/config" class="settings-form">
+				<label for="logs-max-total-size-mb">{ data.LogsMaxLabel }</label>
+				<input
+					id="logs-max-total-size-mb"
+					name="logs_max_total_size_mb"
+					type="number"
+					min="1"
+					max="10240"
+					value={ fmt.Sprintf("%d", data.CurrentSettings.LogsMaxTotalSizeMB) }
+					required
+				/>
+				<label class="checkbox-row">
+					<input name="request_log" type="checkbox" checked?={ data.CurrentSettings.RequestLog }/>
+					<span>{ data.RequestLogLabel }</span>
+				</label>
+				<label class="checkbox-row">
+					<input name="websocket_auth" type="checkbox" checked?={ data.CurrentSettings.WebsocketAuth }/>
+					<span>{ data.WebsocketLabel }</span>
+				</label>
+				<button type="submit">{ data.SubmitLabel }</button>
+			</form>
+		</section>
+	}
+}
